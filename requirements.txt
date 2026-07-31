@@ -1,0 +1,4 @@
+flask
+catboost
+pandas
+gunicorn

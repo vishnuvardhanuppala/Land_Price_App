@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Land Price Prediction</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <h1>Smart Land Price Prediction</h1>
+    <p class="tagline">Pick a location and a year — we estimate the rest from historical trends. Everything stays editable.</p>
+  </div>
+</header>
+
+<main class="layout">
+
+  {% if errors %}
+  <div class="banner banner-error">
+    <strong>Please fix the following:</strong>
+    <ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+
+  {% if result %}
+  <div class="banner banner-result">
+    <div class="result-grid">
+      <div>
+        <span class="result-label">Predicted price / sqyd</span>
+        <span class="result-value">{{ result.price_per_sqyd | inr }}</span>
+      </div>
+      <div>
+        <span class="result-label">Plot size</span>
+        <span class="result-value">{{ result.plot_size }} sqyd</span>
+      </div>
+      <div>
+        <span class="result-label">Estimated total value ({{ result.year|int }})</span>
+        <span class="result-value result-value-total">{{ result.total_cost | inr }}</span>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <form method="POST" action="{{ url_for('predict') }}" id="predict-form" novalidate>
+
+    <!-- ================= Location + Year ================= -->
+    <section class="card" id="section-location">
+      <h2>Location &amp; Year</h2>
+      <p class="section-hint">Choose the plot's location and the year you want a price for. This drives the auto-fill below.</p>
+      <div class="grid grid-4">
+        <label>State
+          <select id="field-State" name="State" required data-initial="{{ submitted_values.get('State', '') }}"></select>
+        </label>
+        <label>District
+          <select id="field-District" name="District" required disabled data-initial="{{ submitted_values.get('District', '') }}"></select>
+        </label>
+        <label>City
+          <select id="field-City" name="City" required disabled data-initial="{{ submitted_values.get('City', '') }}"></select>
+        </label>
+        <label>Locality
+          <select id="field-Locality" name="Locality" required disabled data-initial="{{ submitted_values.get('Locality', '') }}"></select>
+        </label>
+      </div>
+      <div class="grid grid-4">
+        <label>Year
+          <input type="number" id="field-Year" name="Year" step="1" min="1990" max="2100"
+                 value="{{ submitted_values.get('Year', '') }}" required>
+        </label>
+        <label>Latitude
+          <input type="number" step="any" id="field-Latitude" name="Latitude"
+                 value="{{ submitted_values.get('Latitude', '') }}" required>
+        </label>
+        <label>Longitude
+          <input type="number" step="any" id="field-Longitude" name="Longitude"
+                 value="{{ submitted_values.get('Longitude', '') }}" required>
+        </label>
+        <label>Pincode
+          <input type="number" step="1" id="field-Pincode" name="Pincode"
+                 value="{{ submitted_values.get('Pincode', '') }}" required>
+        </label>
+      </div>
+      <p class="autofill-note" id="autofill-note"></p>
+    </section>
+
+    <!-- ================= Manual plot details ================= -->
+    {% for group, fields in form_schema.items() %}
+      {% set manual_fields = fields | selectattr('role', 'equalto', 'manual') | list %}
+      {% if manual_fields %}
+      <section class="card">
+        <h2>Plot &amp; Land Details</h2>
+        <p class="section-hint">These describe your specific plot — they aren't looked up from location data.</p>
+        <div class="grid grid-3">
+          {% for field in manual_fields %}
+          <label>{{ field.label }}
+            {% if field.is_categorical %}
+            <input type="text" name="{{ field.name }}" list="opts-{{ field.name }}"
+                   value="{{ submitted_values.get(field.name, '') }}" required>
+            <datalist id="opts-{{ field.name }}">
+              {% for opt in field_options.get(field.name, []) %}<option value="{{ opt }}">{% endfor %}
+            </datalist>
+            {% else %}
+            <input type="number" step="any" name="{{ field.name }}"
+                   value="{{ submitted_values.get(field.name, '') }}" required>
+            {% endif %}
+          </label>
+          {% endfor %}
+        </div>
+      </section>
+      {% endif %}
+    {% endfor %}
+
+    <!-- ================= Auto-filled condition fields, by group ================= -->
+    {% for group, fields in form_schema.items() %}
+      {% set auto_fields = fields | selectattr('role', 'equalto', 'autofill') | list %}
+      {% if auto_fields %}
+      <section class="card">
+        <h2>{{ group }}</h2>
+        <div class="grid grid-3">
+          {% for field in auto_fields %}
+          <label class="autofill-label" data-field="{{ field.name }}">{{ field.label }}
+            {% if field.is_categorical %}
+            <input type="text" name="{{ field.name }}" list="opts-{{ field.name }}" class="autofill-input"
+                   value="{{ submitted_values.get(field.name, '') }}" required>
+            <datalist id="opts-{{ field.name }}">
+              {% for opt in field_options.get(field.name, []) %}<option value="{{ opt }}">{% endfor %}
+            </datalist>
+            {% else %}
+            <input type="number" step="any" name="{{ field.name }}" class="autofill-input"
+                   value="{{ submitted_values.get(field.name, '') }}" required>
+            {% endif %}
+          </label>
+          {% endfor %}
+        </div>
+      </section>
+      {% endif %}
+    {% endfor %}
+
+    <button type="submit" class="predict-btn">Predict price</button>
+  </form>
+
+  <footer class="model-footer">
+    <span>Model performance — R²: {{ metrics.R2 }}</span>
+    <span>MAE: {{ metrics.MAE | inr }}</span>
+    <span>RMSE: {{ metrics.RMSE | inr }}</span>
+  </footer>
+
+</main>
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
